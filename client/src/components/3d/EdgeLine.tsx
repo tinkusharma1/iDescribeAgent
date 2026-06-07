@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Graph3DEdge, Graph3DNode } from '../../types';
@@ -9,6 +9,7 @@ interface EdgeLineProps {
   targetNode: Graph3DNode;
   isHighlighted: boolean;
   isAnimating: boolean;
+  entranceDelay?: number;
 }
 
 const EDGE_COLORS: Record<string, string> = {
@@ -25,10 +26,12 @@ export default function EdgeLine({
   targetNode,
   isHighlighted,
   isAnimating,
+  entranceDelay = 0,
 }: EdgeLineProps) {
   const lineRef = useRef<THREE.Line>(null);
   const particleRef = useRef<THREE.Mesh>(null);
   const progressRef = useRef(0);
+  const entranceRef = useRef({ started: false, startTime: 0, progress: 0 });
 
   const color = EDGE_COLORS[edge.type] || '#94a3b8';
   const opacity = isHighlighted || isAnimating ? 0.9 : 0.4;
@@ -67,14 +70,35 @@ export default function EdgeLine({
     const material = new THREE.LineBasicMaterial({
       color,
       transparent: true,
-      opacity,
+      opacity: 0,
       linewidth: lineWidth,
     });
     return new THREE.Line(geometry, material);
-  }, [geometry, color, opacity, lineWidth]);
+  }, [geometry, color, lineWidth]);
 
-  // Animate particle along edge
-  useFrame((_, delta) => {
+  // Animate particle along edge + entrance fade-in
+  useFrame((state, delta) => {
+    // Entrance animation: fade edges in
+    const ent = entranceRef.current;
+    if (ent.progress < 1) {
+      if (!ent.started) {
+        if (state.clock.elapsedTime * 1000 >= entranceDelay) {
+          ent.started = true;
+          ent.startTime = state.clock.elapsedTime;
+        }
+      }
+      if (ent.started) {
+        const elapsed = (state.clock.elapsedTime - ent.startTime) * 1000;
+        const t = Math.min(elapsed / 400, 1);
+        ent.progress = t;
+      }
+    }
+
+    // Update line opacity
+    if (lineObject.material instanceof THREE.LineBasicMaterial) {
+      lineObject.material.opacity = opacity * ent.progress;
+    }
+
     if (isAnimating && particleRef.current) {
       progressRef.current = (progressRef.current + delta * 0.5) % 1;
       const pos = curve.getPoint(progressRef.current);

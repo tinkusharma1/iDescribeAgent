@@ -143,3 +143,99 @@ export interface ArchitectureReport {
   risks: string[];
   recommendations: string[];
 }
+
+// ==================== Project & Workspace Types ====================
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+  health_score: number;
+  metadata: Record<string, any>;
+  agent_count?: number;
+  subagent_count?: number;
+  file_count?: number;
+  latest_version?: number;
+}
+
+export interface ProjectDetails extends Project {
+  agents: AnalyzedAgent[];
+  files: ProjectFile[];
+  statistics: Statistics | null;
+  architecture: (ArchitectureData & { health?: ArchitectureHealth; report?: ArchitectureReport; inferredRelationships?: InferredRelationship[] }) | null;
+  workflow: WorkflowData | null;
+  versions: ProjectVersion[];
+}
+
+export interface ProjectFile {
+  id: string;
+  path: string;
+  name: string;
+  type: string;
+  added_at: string;
+  version_added: number;
+}
+
+export interface ProjectVersion {
+  id: string;
+  version_number: number;
+  label: string;
+  created_at: string;
+  change_summary: string;
+  snapshot?: Record<string, any>;
+  total_files?: number;
+}
+
+export interface VersionDiff {
+  version1: number;
+  version2: number;
+  addedAgents: ArchitectureComponent[];
+  removedAgents: ArchitectureComponent[];
+  modifiedAgents: ArchitectureComponent[];
+  addedRelationships: ArchitectureConnection[];
+  removedRelationships: ArchitectureConnection[];
+  summary: {
+    added: number;
+    removed: number;
+    modified: number;
+    newRelationships: number;
+    lostRelationships: number;
+  };
+}
+
+export interface VersionDiffSummary {
+  executiveSummary: string;
+  newCapabilities: string[];
+  risksIntroduced: string[];
+  workflowChanges: string[];
+  dependencyChanges: string[];
+  recommendations: string[];
+}
+
+export interface RepositoryAgent {
+  id: string;
+  name: string;
+  description: string;
+  purpose: string;
+  type: string;
+  framework: string;
+  tags: string[];
+  definition: Record<string, any>;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceStats {
+  totalProjects: number;
+  totalAgents: number;
+  totalSubagents: number;
+  totalWorkflows: number;
+  totalVersions: number;
+  totalCacheEntries: number;
+  totalRepoAgents: number;
+  recentProjects: { id: string; name: string; updated_at: string; health_score: number; agent_count: number }[];
+}

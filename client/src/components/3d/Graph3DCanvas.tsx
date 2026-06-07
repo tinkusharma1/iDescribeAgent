@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Environment } from '@react-three/drei';
 import * as THREE from 'three';
 import NodeMesh from './NodeMesh';
@@ -43,14 +43,7 @@ export default function Graph3DCanvas({
   return (
     <Canvas shadows className="w-full h-full" style={{ background: '#f8fafc' }}>
       <PerspectiveCamera makeDefault position={[80, 60, 80]} fov={50} />
-      <OrbitControls
-        enableDamping
-        dampingFactor={0.05}
-        minDistance={10}
-        maxDistance={800}
-        enablePan
-        zoomSpeed={1.2}
-      />
+      <OrbitControlsWithRef selectedNodeId={selectedNodeId} nodes={data.nodes} />
 
       {/* Lighting */}
       <ambientLight intensity={0.6} />
@@ -82,7 +75,7 @@ export default function Graph3DCanvas({
       ))}
 
       {/* Edges */}
-      {data.edges.map(edge => {
+      {data.edges.map((edge, index) => {
         const sourceNode = data.nodes.find(n => n.id === edge.source);
         const targetNode = data.nodes.find(n => n.id === edge.target);
         if (!sourceNode || !targetNode) return null;
@@ -100,12 +93,13 @@ export default function Graph3DCanvas({
             targetNode={targetNode}
             isHighlighted={isEdgeHighlighted}
             isAnimating={isEdgeAnimating}
+            entranceDelay={300 + index * 50}
           />
         );
       })}
 
       {/* Nodes */}
-      {data.nodes.map(node => (
+      {data.nodes.map((node, index) => (
         <NodeMesh
           key={node.id}
           node={node}
@@ -114,46 +108,65 @@ export default function Graph3DCanvas({
           isHighlighted={effectiveHighlightIds.has(node.id)}
           isAnimating={animatingPath.includes(node.id)}
           onClick={() => onNodeClick(node)}
+          entranceDelay={index * 80}
         />
       ))}
 
-      {/* Auto-focus camera on selected node */}
-      {selectedNodeId && (
-        <CameraFocuser
-          target={data.nodes.find(n => n.id === selectedNodeId)}
-        />
-      )}
     </Canvas>
   );
 }
 
-function CameraFocuser({ target }: { target?: Graph3DNode }) {
+// Unified orbit controls + camera focus component
+function OrbitControlsWithRef({ selectedNodeId, nodes }: { selectedNodeId: string | null; nodes: Graph3DNode[] }) {
+  const controlsRef = useRef<any>(null);
   const { camera } = useThree();
+  const animRef = useRef<{ startTime: number; startPos: THREE.Vector3; endPos: THREE.Vector3; startTarget: THREE.Vector3; endTarget: THREE.Vector3; duration: number } | null>(null);
 
   useEffect(() => {
+    if (!selectedNodeId) return;
+    const target = nodes.find(n => n.id === selectedNodeId);
     if (!target) return;
+
     const targetPos = new THREE.Vector3(target.x || 0, target.y || 0, target.z || 0);
-    const offset = new THREE.Vector3(20, 15, 20);
-    const newPos = targetPos.clone().add(offset);
+    // Position camera at an offset that places the node in center
+    const direction = new THREE.Vector3().subVectors(camera.position, controlsRef.current?.target || new THREE.Vector3()).normalize();
+    const distance = 35;
+    const newCamPos = targetPos.clone().add(direction.multiplyScalar(distance));
 
-    // Smooth camera transition
-    const start = camera.position.clone();
-    const duration = 1000;
-    const startTime = Date.now();
+    animRef.current = {
+      startTime: Date.now(),
+      startPos: camera.position.clone(),
+      endPos: newCamPos,
+      startTarget: controlsRef.current?.target.clone() || new THREE.Vector3(),
+      endTarget: targetPos.clone(),
+      duration: 800,
+    };
+  }, [selectedNodeId, nodes, camera]);
 
-    function animate() {
-      const elapsed = Date.now() - startTime;
-      const t = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+  useFrame(() => {
+    if (!animRef.current || !controlsRef.current) return;
+    const { startTime, startPos, endPos, startTarget, endTarget, duration } = animRef.current;
+    const elapsed = Date.now() - startTime;
+    const t = Math.min(elapsed / duration, 1);
+    // easeInOutCubic for smoother feel
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-      camera.position.lerpVectors(start, newPos, eased);
-      camera.lookAt(targetPos);
+    camera.position.lerpVectors(startPos, endPos, eased);
+    controlsRef.current.target.lerpVectors(startTarget, endTarget, eased);
+    controlsRef.current.update();
 
-      if (t < 1) requestAnimationFrame(animate);
-    }
+    if (t >= 1) animRef.current = null;
+  });
 
-    animate();
-  }, [target, camera]);
-
-  return null;
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      enableDamping
+      dampingFactor={0.05}
+      minDistance={10}
+      maxDistance={800}
+      enablePan
+      zoomSpeed={1.2}
+    />
+  );
 }

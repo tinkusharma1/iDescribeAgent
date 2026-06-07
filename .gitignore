@@ -25,3 +25,6 @@ Thumbs.db
 # Temp/uploads
 uploads/
 temp/
+
+# Database
+data/

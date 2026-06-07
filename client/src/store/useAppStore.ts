@@ -4,6 +4,8 @@ import type {
   AgentAnalysis,
   AnalyzedAgent,
   AnalysisStatus,
+  Project,
+  ProjectDetails,
 } from '../types';
 
 interface AppState {
@@ -29,6 +31,12 @@ interface AppState {
   selectedAgent: AnalyzedAgent | null;
   setSelectedAgent: (agent: AnalyzedAgent | null) => void;
 
+  // Project state
+  currentProject: ProjectDetails | null;
+  setCurrentProject: (project: ProjectDetails | null) => void;
+  projects: Project[];
+  setProjects: (projects: Project[]) => void;
+
   // Reset
   reset: () => void;
 }
@@ -50,6 +58,11 @@ export const useAppStore = create<AppState>((set) => ({
 
   selectedAgent: null,
   setSelectedAgent: (selectedAgent) => set({ selectedAgent }),
+
+  currentProject: null,
+  setCurrentProject: (currentProject) => set({ currentProject }),
+  projects: [],
+  setProjects: (projects) => set({ projects }),
 
   reset: () =>
     set({

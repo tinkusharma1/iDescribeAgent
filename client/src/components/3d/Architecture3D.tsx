@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import {
   Search,
   Maximize2,
@@ -81,23 +81,46 @@ export default function Architecture3D({ analysis }: Architecture3DProps) {
     setSelectedNodeId(prev => prev === node.id ? null : node.id);
   }, []);
 
-  // Workflow animation
+  const animationTimerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  // Workflow animation - sequential node highlighting
   const startAnimation = useCallback(() => {
-    if (!selectedNodeId) {
-      // Start from first node
-      const startId = graphData.nodes[0]?.id;
-      if (!startId) return;
-      const path = computeAnimationPath(startId, graphData.edges, graphData.nodes);
-      setAnimatingPath(path);
-      setIsAnimating(true);
-    } else {
-      const path = computeAnimationPath(selectedNodeId, graphData.edges, graphData.nodes);
-      setAnimatingPath(path);
-      setIsAnimating(true);
-    }
+    const startId = selectedNodeId || graphData.nodes[0]?.id;
+    if (!startId) return;
+    const path = computeAnimationPath(startId, graphData.edges, graphData.nodes);
+    if (path.length === 0) return;
+
+    setIsAnimating(true);
+    setAnimatingPath([]);
+
+    // Sequentially add nodes to the animating path
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    path.forEach((nodeId, i) => {
+      const timer = setTimeout(() => {
+        setAnimatingPath(prev => [...prev, nodeId]);
+      }, i * 400);
+      timers.push(timer);
+    });
+
+    // After all nodes are highlighted, keep them lit briefly then restart loop
+    const loopTimer = setTimeout(() => {
+      setAnimatingPath([]);
+      // Restart from beginning for continuous loop
+      const restartTimer = setTimeout(() => {
+        if (animationTimerRef.current.length > 0) {
+          startAnimation();
+        }
+      }, 600);
+      timers.push(restartTimer);
+    }, path.length * 400 + 1500);
+    timers.push(loopTimer);
+
+    animationTimerRef.current = timers;
   }, [selectedNodeId, graphData]);
 
   const stopAnimation = useCallback(() => {
+    animationTimerRef.current.forEach(t => clearTimeout(t));
+    animationTimerRef.current = [];
     setIsAnimating(false);
     setAnimatingPath([]);
   }, []);

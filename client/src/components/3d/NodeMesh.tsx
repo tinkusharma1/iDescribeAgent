@@ -11,6 +11,7 @@ interface NodeMeshProps {
   isHighlighted: boolean;
   isAnimating: boolean;
   onClick: () => void;
+  entranceDelay?: number;
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -28,16 +29,45 @@ export default function NodeMesh({
   isHighlighted,
   isAnimating,
   onClick,
+  entranceDelay = 0,
 }: NodeMeshProps) {
   const meshRef = useRef<THREE.Mesh>(null);
+  const groupRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
+  const entranceProgress = useRef(0);
+  const entranceStarted = useRef(false);
+  const entranceStartTime = useRef(0);
 
   const color = TYPE_COLORS[node.type] || '#64748b';
   const scale = isSelected ? 1.3 : hovered ? 1.15 : 1;
   const emissiveIntensity = isAnimating ? 0.8 : isHighlighted ? 0.4 : hovered ? 0.2 : 0;
 
-  useFrame((_, delta) => {
-    if (!meshRef.current) return;
+  useFrame((state, delta) => {
+    if (!meshRef.current || !groupRef.current) return;
+
+    // Entrance animation: scale from 0 with bounce
+    if (entranceProgress.current < 1) {
+      if (!entranceStarted.current) {
+        if (state.clock.elapsedTime * 1000 >= entranceDelay) {
+          entranceStarted.current = true;
+          entranceStartTime.current = state.clock.elapsedTime;
+        }
+      }
+      if (entranceStarted.current) {
+        const elapsed = (state.clock.elapsedTime - entranceStartTime.current) * 1000;
+        const duration = 600;
+        const t = Math.min(elapsed / duration, 1);
+        // Elastic ease out for a bouncy pop-in
+        const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t) * Math.cos((t * 10 - 0.75) * (2 * Math.PI / 3));
+        entranceProgress.current = eased;
+        groupRef.current.scale.setScalar(eased * scale);
+      } else {
+        groupRef.current.scale.setScalar(0);
+      }
+    } else {
+      groupRef.current.scale.setScalar(scale);
+    }
+
     // Gentle floating animation
     meshRef.current.rotation.y += delta * 0.3;
     if (isAnimating) {
@@ -46,7 +76,7 @@ export default function NodeMesh({
   });
 
   return (
-    <group position={position}>
+    <group ref={groupRef} position={position}>
       <mesh
         ref={meshRef}
         onClick={(e) => { e.stopPropagation(); onClick(); }}

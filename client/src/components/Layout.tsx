@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -6,11 +7,19 @@ import {
   Network,
   FileText,
   Search,
+  FolderOpen,
+  Database,
+  Zap,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 
 const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/', label: 'Workspace', icon: LayoutDashboard },
+  { to: '/projects', label: 'Projects', icon: FolderOpen },
+  { to: '/repository', label: 'Agent Repository', icon: Database },
+  { to: '/quick-analysis', label: 'Quick Analysis', icon: Zap },
   { to: '/agents', label: 'Agent Explorer', icon: Bot },
   { to: '/workflow', label: 'Workflow Viewer', icon: GitBranch },
   { to: '/architecture', label: 'Architecture', icon: Network },
@@ -19,17 +28,24 @@ const navItems = [
 
 export default function Layout() {
   const { searchQuery, setSearchQuery, analysis } = useAppStore();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
     <div className="flex h-screen bg-white">
       {/* Sidebar */}
-      <aside className="w-64 border-r border-slate-200 bg-slate-50 flex flex-col">
-        <div className="p-5 border-b border-slate-200">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+      <aside className={`${sidebarCollapsed ? 'w-16' : 'w-64'} border-r border-slate-200 bg-slate-50 flex flex-col transition-all duration-300 relative`}>
+        <div className={`p-5 border-b border-slate-200 ${sidebarCollapsed ? 'flex justify-center' : ''}`}>
+          {sidebarCollapsed ? (
             <Bot className="w-6 h-6 text-primary-600" />
-            iDescribe
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">Agent Analyzer & Visualizer</p>
+          ) : (
+            <>
+              <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <Bot className="w-6 h-6 text-primary-600" />
+                iDescribe
+              </h1>
+              <p className="text-xs text-slate-500 mt-1">Agent Analyzer & Visualizer</p>
+            </>
+          )}
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
@@ -37,21 +53,22 @@ export default function Layout() {
             <NavLink
               key={to}
               to={to}
+              title={sidebarCollapsed ? label : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                `flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3'} px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-primary-50 text-primary-700 border border-primary-200'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
-              <Icon className="w-4 h-4" />
-              {label}
+              <Icon className="w-4 h-4 flex-shrink-0" />
+              {!sidebarCollapsed && label}
             </NavLink>
           ))}
         </nav>
 
-        {analysis && (
+        {analysis && !sidebarCollapsed && (
           <div className="p-4 border-t border-slate-200">
             <div className="text-xs text-slate-500 mb-2">Quick Stats</div>
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -66,6 +83,24 @@ export default function Layout() {
             </div>
           </div>
         )}
+
+        {/* Collapse/Expand toggle button */}
+        <div className="p-3 border-t border-slate-200">
+          <button
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <>
+                <PanelLeftClose className="w-4 h-4" />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+        </div>
       </aside>
 
       {/* Main content */}

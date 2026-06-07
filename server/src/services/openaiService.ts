@@ -539,3 +539,40 @@ Rules:
     return [];
   }
 }
+
+export async function generateVersionDiffSummary(
+  components1: any[],
+  connections1: any[],
+  components2: any[],
+  connections2: any[]
+) {
+  const prompt = `You are an expert agent architecture analyst. Compare these two architecture versions and provide an executive summary of changes.
+
+VERSION 1 (Before):
+Components: ${JSON.stringify(components1)}
+Connections: ${JSON.stringify(connections1)}
+
+VERSION 2 (After):
+Components: ${JSON.stringify(components2)}
+Connections: ${JSON.stringify(connections2)}
+
+Respond in JSON format:
+{
+  "executiveSummary": "2-3 sentence overview of what changed",
+  "newCapabilities": ["list of new capabilities introduced"],
+  "risksIntroduced": ["list of risks from the changes"],
+  "workflowChanges": ["list of workflow-level changes"],
+  "dependencyChanges": ["list of dependency changes"],
+  "recommendations": ["list of actionable recommendations"]
+}`;
+
+  const response = await openai.chat.completions.create({
+    model: MODEL,
+    messages: [{ role: 'user', content: prompt }],
+    response_format: { type: 'json_object' },
+    temperature: 0.4,
+    max_tokens: 2000,
+  });
+
+  return JSON.parse(response.choices[0].message.content || '{}');
+}
